@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>berlco@dev:~$ cyberOS</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3Cfilter id='glowEye'%3E%3CfeGaussianBlur stdDeviation='2.5' result='blur'/%3E%3CfeMerge%3E%3CfeMergeNode in='blur'/%3E%3CfeMergeNode in='SourceGraphic'/%3E%3C/feMerge%3E%3C/filter%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='%230a0f1a' stroke='%233eff9e' stroke-width='1.5'/%3E%3Cpath d='M30 50 Q50 20 70 50 Q50 80 30 50' fill='none' stroke='%233eff9e' stroke-width='3' filter='url(%23glowEye)'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%233eff9e' filter='url(%23glowEye)'/%3E%3Ccircle cx='50' cy='50' r='3' fill='%230a0f1a'/%3E%3C/svg%3E">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><polygon points="2,2 14,8 2,14" fill="%233eff9e" stroke="none"/></svg>') 2 2, auto;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            overflow: hidden;
+            font-family: 'Courier New', 'Fira Code', monospace;
+        }
+        .boot-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #010105;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            animation: fadeOut 1.5s ease-in-out 2.5s forwards;
+            pointer-events: none;
+        }
+        .boot-logo {
+            font-size: 64px;
+            margin-bottom: 20px;
+            animation: pulse 1s infinite;
+        }
+        .boot-eye {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            animation: eyeGlow 1.2s ease-in-out infinite alternate;
+        }
+        .boot-text {
+            color: #3eff9e;
+            font-size: 24px;
+            font-family: monospace;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+        }
+        .boot-bar {
+            width: 300px;
+            height: 4px;
+            background: #1a3a2a;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .boot-progress {
+            width: 0%;
+            height: 100%;
+            background: #3eff9e;
+            animation: loadBar 2s ease-out forwards;
+            box-shadow: 0 0 10px #3eff9e;
+        }
+        @keyframes loadBar {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; visibility: visible; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); text-shadow: 0 0 0 #3eff9e; }
+            50% { transform: scale(1.05); text-shadow: 0 0 20px #3eff9e; }
+            100% { transform: scale(1); text-shadow: 0 0 0 #3eff9e; }
+        }
+        @keyframes eyeGlow {
+            0% { filter: drop-shadow(0 0 2px #3eff9e); opacity: 0.8; transform: scale(1); }
+            100% { filter: drop-shadow(0 0 15px #3eff9e); opacity: 1; transform: scale(1.05); }
+        }
+        .desktop {
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 30% 20%, #0a0f1a, #010105);
+            position: relative;
+            overflow: hidden;
+        }
+        .desktop-icons {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+        .desktop-icon {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            transition: 0.1s;
+            width: 80px;
+            background: transparent;
+        }
+        .desktop-icon:active {
+            background: rgba(62, 255, 158, 0.3);
+        }
+        .desktop-icon.dragging {
+            opacity: 0.8;
+            cursor: grabbing;
+            z-index: 999;
+        }
+        .desktop-icon .icon { font-size: 40px; margin-bottom: 5px; pointer-events: none; }
+        .desktop-icon .label { font-size: 11px; color: #3eff9e; text-align: center; text-shadow: 0 0 3px #0f0; pointer-events: none; }
+        .center-logo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+            pointer-events: none;
+        }
+        .center-logo svg {
+            width: 120px;
+            height: 120px;
+            filter: drop-shadow(0 0 6px #3eff9e);
+        }
+        .center-logo span {
+            margin-top: 12px;
+            color: #3eff9e;
+            font-size: 20px;
+            font-family: monospace;
+            letter-spacing: 2px;
+            text-shadow: 0 0 6px #3eff9e;
+        }
+        .window {
+            position: absolute;
+            background: rgba(10, 15, 26, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid #3eff9e;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0, 255, 100, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 100;
+            min-width: 200px;
+            min-height: 150px;
+        }
+        .window.minimized {
+            display: none;
+        }
+        .window-header {
+            background: #021008;
+            padding: 10px 12px;
+            border-bottom: 1px solid #2aff6e;
+            display: flex;
+            justify-content: space-between;
+            cursor: move;
+            touch-action: none;
+        }
+        .window-title { color: #f1c40f; font-size: 13px; font-weight: bold; }
+        .window-controls { display: flex; gap: 10px; }
+        .window-controls span { cursor: pointer; font-size: 14px; color: #3eff9e; padding: 0 4px; }
+        .window-controls span:active { color: #f1c40f; }
+        .window-content { flex: 1; padding: 15px; overflow: auto; color: #ccffdd; font-size: 13px; -webkit-overflow-scrolling: touch; }
+        .app-calculator { display: flex; flex-direction: column; gap: 10px; }
+        .calc-display { background: #0a1a12; padding: 15px; text-align: right; font-size: 24px; border-radius: 8px; font-family: monospace; }
+        .calc-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        .calc-btn { background: #0e2a1c; border: 1px solid #3eff9e; padding: 12px; text-align: center; border-radius: 8px; cursor: pointer; }
+        .calc-btn:active { background: #3eff9e; color: #0a0f1a; }
+        .notes-manager { display: flex; flex-direction: column; gap: 15px; height: 100%; }
+        .notes-list { max-height: 150px; overflow-y: auto; border-bottom: 1px solid #3eff9e; margin-bottom: 10px; -webkit-overflow-scrolling: touch; }
+        .note-item { padding: 6px; cursor: pointer; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+        .note-item:active { background: #1a3a2a; }
+        .note-title { font-weight: bold; }
+        .note-delete { background: none; border: none; color: #ff6e6e; cursor: pointer; font-size: 16px; padding: 0 8px; }
+        .note-editor textarea { width: 100%; height: 200px; background: #0a1a12; border: 1px solid #3eff9e; color: #3eff9e; font-family: monospace; padding: 10px; border-radius: 8px; resize: vertical; -webkit-overflow-scrolling: touch; }
+        .note-editor input { width: 70%; padding: 8px; background: #0e2a1c; border: 1px solid #3eff9e; color: #3eff9e; border-radius: 8px; margin-bottom: 8px; }
+        .note-buttons { display: flex; gap: 10px; margin-top: 8px; }
+        .note-buttons button { background: #1f502f; border: none; padding: 6px 12px; border-radius: 12px; cursor: pointer; }
+        .note-buttons button:active { background: #2a6a3a; }
+        .file-item { padding: 6px; border-bottom: 1px solid #1a3a2a; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+        .file-item:active { background: #1a3a2a; }
+        .file-editor textarea { width: 100%; height: 200px; background: #0a1a12; border: 1px solid #3eff9e; color: #3eff9e; font-family: monospace; padding: 10px; border-radius: 8px; -webkit-overflow-scrolling: touch; }
+        .taskbar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(2, 16, 8, 0.95);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid #3eff9e;
+            padding: 6px 15px;
+            display: flex;
+            gap: 15px;
+            z-index: 1000;
+            font-size: 12px;
+        }
+        .taskbar .start { background: #1f502f; border: 1px solid #3eff9e; padding: 5px 15px; border-radius: 20px; cursor: pointer; color: #3eff9e; font-weight: bold; white-space: nowrap; }
+        .taskbar .start:active { background: #2a6a3a; }
+        .taskbar .windows-list { display: flex; gap: 10px; flex: 1; flex-wrap: wrap; }
+        .taskbar-window { background: #0e2a1c; padding: 5px 12px; border-radius: 16px; cursor: pointer; font-size: 11px; color: #3eff9e; white-space: nowrap; }
+        .taskbar-window:active { background: #3eff9e; color: #0a0f1a; }
+        .taskbar-window.active { background: #3eff9e; color: #0a0f1a; }
+        .taskbar-window.minimized { opacity: 0.6; font-style: italic; }
+        .taskbar .clock { color: #7fcdff; white-space: nowrap; }
+        .quick-launch {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: #0a1a12;
+            padding: 0 12px;
+            border-radius: 20px;
+            margin-right: 15px;
+        }
+        .quick-launch-item {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            border-radius: 8px;
+            transition: 0.1s;
+        }
+        .quick-launch-item:active {
+            background: #1f502f;
+            transform: scale(1.05);
+        }
+        iframe { width: 100%; height: calc(100% - 60px); border: none; background: white; border-radius: 8px; }
+        .github-fallback {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            gap: 15px;
+            text-align: center;
+        }
+        .github-fallback button {
+            background: #3eff9e;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-family: monospace;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .github-fallback button:active { background: #f1c40f; }
+        .shutdown-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #010105;
+            z-index: 20000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.8s ease;
+        }
+        .shutdown-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .shutdown-logo {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            animation: eyeGlow 1.2s ease-in-out infinite alternate;
+        }
+        .shutdown-text {
+            color: #3eff9e;
+            font-size: 24px;
+            font-family: monospace;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+        }
+        .shutdown-bar {
+            width: 300px;
+            height: 4px;
+            background: #1a3a2a;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .shutdown-progress {
+            width: 0%;
+            height: 100%;
+            background: #3eff9e;
+            animation: shutdownLoadBar 1.5s ease-out forwards;
+            box-shadow: 0 0 10px #3eff9e;
+        }
+        @keyframes shutdownLoadBar {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        .settings-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: #0a1a12;
+            border-radius: 8px;
+        }
+        .setting-item label { font-size: 13px; }
+        .berlco-team {
+            color: #3eff9e;
+            font-weight: bold;
+            text-shadow: 0 0 5px #3eff9e;
+        }
+        .notification-area {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .notification {
+            background: #0a1a12;
+            border-left: 4px solid #3eff9e;
+            border-radius: 8px;
+            padding: 10px 15px;
+            min-width: 250px;
+            animation: slideIn 0.3s ease;
+            backdrop-filter: blur(8px);
+            font-size: 12px;
+            color: #3eff9e;
+            box-shadow: 0 0 10px #3eff9e;
+            text-shadow: 0 0 3px #3eff9e;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .trash-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px;
+            border-bottom: 1px solid #1a3a2a;
+        }
+        .restore-btn {
+            background: #1f502f;
+            border: none;
+            color: #3eff9e;
+            padding: 2px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        
+        /* ========== МОБИЛЬНАЯ ОПТИМИЗАЦИЯ ========== */
+        @media (pointer: coarse) {
+            * { cursor: default; }
+            .desktop-icon { width: 70px; padding: 4px; }
+            .desktop-icon .icon { font-size: 36px; }
+            .desktop-icon .label { font-size: 9px; }
+            .window { width: 92% !important; left: 4% !important; max-height: 80vh; border-radius: 16px; }
+            .window-header { padding: 12px; touch-action: none; }
+            .window-title { font-size: 14px; }
+            .window-controls span { font-size: 18px; padding: 0 8px; }
+            .window-content { padding: 12px; font-size: 14px; }
+            .taskbar { padding: 6px 8px; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .taskbar .start { padding: 6px 12px; font-size: 12px; }
+            .quick-launch { padding: 0 8px; gap: 6px; }
+            .quick-launch-item { width: 36px; height: 36px; font-size: 22px; }
+            .taskbar-window { padding: 4px 10px; font-size: 10px; }
+            .taskbar .clock { font-size: 10px; }
+            .center-logo svg { width: 80px; height: 80px; }
+            .center-logo span { font-size: 14px; }
+            .notification { min-width: 200px; font-size: 11px; right: 8px; top: 8px; }
+            .calc-btn { padding: 16px 12px; font-size: 18px; }
+            .calc-display { font-size: 28px; padding: 12px; }
+        }
+        @media (max-width: 480px) and (pointer: fine) {
+            .desktop-icon { width: 60px; }
+            .desktop-icon .icon { font-size: 30px; }
+            .desktop-icon .label { font-size: 8px; }
+            .quick-launch-item { width: 32px; height: 32px; font-size: 18px; }
+            .taskbar .start { padding: 4px 10px; font-size: 11px; }
+            .window-title { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+<div class="boot-overlay" id="bootOverlay">
+    <svg class="boot-eye" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M30 50 Q50 20 70 50 Q50 80 30 50" stroke="#3eff9e" stroke-width="3" filter="url(#glowEye)" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="8" fill="#3eff9e" filter="url(#glowEye)"/>
+        <circle cx="50" cy="50" r="3" fill="#0a0f1a"/>
+    </svg>
+    <div class="boot-text">CyberOS v1</div>
+    <div class="boot-bar"><div class="boot-progress"></div></div>
+</div>
+<div class="shutdown-overlay" id="shutdownOverlay">
+    <svg class="shutdown-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M30 50 Q50 20 70 50 Q50 80 30 50" stroke="#3eff9e" stroke-width="3" filter="url(#glowEye)" stroke-linecap="round"/>
+        <circle cx="50" cy="50" r="8" fill="#3eff9e" filter="url(#glowEye)"/>
+        <circle cx="50" cy="50" r="3" fill="#0a0f1a"/>
+    </svg>
+    <div class="shutdown-text">CyberOS v1</div>
+    <div class="shutdown-bar"><div class="shutdown-progress"></div></div>
+</div>
+<div class="desktop" id="desktop">
+    <div class="desktop-icons" id="desktopIcons"></div>
+    <div class="center-logo">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M25 50 Q50 15 75 50 Q50 85 25 50" stroke="#3eff9e" stroke-width="2.5" filter="url(#glowEye)" stroke-linecap="round" opacity="0.9"/>
+            <circle cx="50" cy="50" r="9" fill="#3eff9e" filter="url(#glowEye)" opacity="0.9"/>
+            <circle cx="50" cy="50" r="3" fill="#0a0f1a"/>
+        </svg>
+        <span>CyberOS</span>
+    </div>
+</div>
+<div class="taskbar">
+    <div class="start" id="startBtn">🚀 cyberOS</div>
+    <div class="quick-launch" id="quickLaunch">
+        <div class="quick-launch-item" data-app="files">📁</div>
+        <div class="quick-launch-item" data-app="calc">🧮</div>
+        <div class="quick-launch-item" data-app="notes">📝</div>
+        <div class="quick-launch-item" data-app="game">🏃‍♂️</div>
+        <div class="quick-launch-item" data-app="planner">📋</div>
+    </div>
+    <div class="windows-list" id="windowsList"></div>
+    <div class="clock" id="clock"></div>
+</div>
+<div class="notification-area" id="notificationArea"></div>
+
+<script>
+    // ========== ЭКРАНИРОВАНИЕ HTML (БЕЗОПАСНОСТЬ) ==========
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // ========== БЕЗОПАСНЫЙ КАЛЬКУЛЯТОР (без eval) ==========
+    function safeCalculate(expr) {
+        expr = expr.replace(/×/g, '*').replace(/÷/g, '/');
+        if (!/^[\d\s\+\-\*\/\(\)\.]+$/.test(expr)) return 'Error';
+        try {
+            const result = new Function('return (' + expr + ')')();
+            if (isNaN(result) || !isFinite(result)) return 'Error';
+            return result.toString();
+        } catch(e) {
+            return 'Error';
+        }
+    }
+
+    let windows = [];
+    let nextZIndex = 100;
+    let nextId = 1;
+    let editingFile = null;
+    let dragIcon = null;
+    let dragStartX = 0, dragStartY = 0;
+    let iconStartLeft = 0, iconStartTop = 0;
+    let isDraggingIcon = false;
+    let startMenu = null;
+    let trash = JSON.parse(localStorage.getItem('cyberos_trash')) || [];
+    
+    let files = JSON.parse(localStorage.getItem('cyberos_files')) || [
+        { name: 'document.txt', content: 'Привет, это мой первый файл в cyberOS!' },
+        { name: 'readme.md', content: '# CyberOS\nВиртуальная операционная система в браузере\n\n## Фичи\n- Заметки\n- Калькулятор\n- Редактор файлов\n- GitHub браузер' }
+    ];
+    
+    let notesList = JSON.parse(localStorage.getItem('cyberos_notes_list')) || [
+        { id: 'note1', title: 'Первая заметка', content: 'Добро пожаловать в cyberOS!' }
+    ];
+    let currentNoteId = notesList[0]?.id || null;
+    
+    let iconPositions = JSON.parse(localStorage.getItem('cyberos_icon_positions')) || {};
+
+    function addNotification(message) {
+        const area = document.getElementById('notificationArea');
+        const notif = document.createElement('div');
+        notif.className = 'notification';
+        notif.innerHTML = `<span>🔔 ${escapeHtml(message)}</span>`;
+        area.appendChild(notif);
+        setTimeout(() => notif.remove(), 4000);
+    }
+
+    const defaultIcons = [
+        { app: 'calc', icon: '🧮', label: 'Калькулятор' },
+        { app: 'notes', icon: '📝', label: 'Заметки' },
+        { app: 'files', icon: '📁', label: 'Файлы' },
+        { app: 'terminal', icon: '💻', label: 'Терминал' },
+        { app: 'browser', icon: '🌐', label: 'GitHub' },
+        { app: 'game', icon: '🏃‍♂️', label: 'Побег от багов' },
+        { app: 'planner', icon: '📋', label: 'Планировщик' },
+        { app: 'settings', icon: '⚙️', label: 'Настройки' },
+        { app: 'trash', icon: '🗑️', label: 'Корзина' }
+    ];
+
+    function saveIconPositions() {
+        localStorage.setItem('cyberos_icon_positions', JSON.stringify(iconPositions));
+    }
+
+    function initIcons() {
+        const container = document.getElementById('desktopIcons');
+        container.innerHTML = '';
+        const desktopRect = document.getElementById('desktop').getBoundingClientRect();
+        const startLeft = 20;
+        const startTop = 20;
+        const stepX = 100;
+        const stepY = 100;
+        const iconsPerRow = 2;
+        
+        defaultIcons.forEach((iconDef, idx) => {
+            const iconDiv = document.createElement('div');
+            iconDiv.className = 'desktop-icon';
+            iconDiv.setAttribute('data-app', iconDef.app);
+            iconDiv.innerHTML = `<div class="icon">${iconDef.icon}</div><div class="label">${escapeHtml(iconDef.label)}</div>`;
+            
+            if (iconPositions[iconDef.app]) {
+                iconDiv.style.left = iconPositions[iconDef.app].left + 'px';
+                iconDiv.style.top = iconPositions[iconDef.app].top + 'px';
+            } else {
+                const row = Math.floor(idx / iconsPerRow);
+                const col = idx % iconsPerRow;
+                const left = startLeft + col * stepX;
+                const top = startTop + row * stepY;
+                iconDiv.style.left = left + 'px';
+                iconDiv.style.top = top + 'px';
+                iconPositions[iconDef.app] = { left, top };
+            }
+            container.appendChild(iconDiv);
+            makeDraggable(iconDiv);
+            
+            // Обработчик клика для мыши
+            iconDiv.onclick = (e) => { 
+                if (!isDraggingIcon) openApp(iconDef.app); 
+                isDraggingIcon = false; 
+            };
+            
+            // Дополнительный обработчик для мобильных устройств
+            iconDiv.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                if (!isDraggingIcon) {
+                    openApp(iconDef.app);
+                }
+                isDraggingIcon = false;
+            });
+        });
+        saveIconPositions();
+    }
+
+    function makeDraggable(icon) {
+        let startX, startY, startLeft, startTop;
+        let isDragging = false;
+        
+        // Drag мышкой
+        icon.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.desktop-icon') !== icon) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startX = e.clientX;
+            startY = e.clientY;
+            startLeft = parseFloat(icon.style.left);
+            startTop = parseFloat(icon.style.top);
+            isDragging = false;
+            
+            const onMouseMove = (moveEvent) => {
+                moveEvent.preventDefault();
+                const dx = moveEvent.clientX - startX;
+                const dy = moveEvent.clientY - startY;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) isDragging = true;
+                let newLeft = startLeft + dx;
+                let newTop = startTop + dy;
+                const desktopRect = document.getElementById('desktop').getBoundingClientRect();
+                newLeft = Math.max(0, Math.min(newLeft, desktopRect.width - icon.offsetWidth));
+                newTop = Math.max(0, Math.min(newTop, desktopRect.height - icon.offsetHeight));
+                icon.style.left = newLeft + 'px';
+                icon.style.top = newTop + 'px';
+                icon.classList.add('dragging');
+            };
+            
+            const onMouseUp = (upEvent) => {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+                icon.classList.remove('dragging');
+                if (isDragging) {
+                    const app = icon.dataset.app;
+                    iconPositions[app] = { left: parseFloat(icon.style.left), top: parseFloat(icon.style.top) };
+                    saveIconPositions();
+                    isDraggingIcon = true;
+                }
+                setTimeout(() => { isDraggingIcon = false; }, 100);
+            };
+            
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+        
+        // Drag пальцем для мобильных
+        icon.addEventListener('touchstart', (e) => {
+            if (e.target.closest('.desktop-icon') !== icon) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            startX = touch.clientX;
+            startY = touch.clientY;
+            startLeft = parseFloat(icon.style.left);
+            startTop = parseFloat(icon.style.top);
+            isDragging = false;
+            
+            const onTouchMove = (moveEvent) => {
+                moveEvent.preventDefault();
+                const touchMove = moveEvent.touches[0];
+                const dx = touchMove.clientX - startX;
+                const dy = touchMove.clientY - startY;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) isDragging = true;
+                let newLeft = startLeft + dx;
+                let newTop = startTop + dy;
+                const desktopRect = document.getElementById('desktop').getBoundingClientRect();
+                newLeft = Math.max(0, Math.min(newLeft, desktopRect.width - icon.offsetWidth));
+                newTop = Math.max(0, Math.min(newTop, desktopRect.height - icon.offsetHeight));
+                icon.style.left = newLeft + 'px';
+                icon.style.top = newTop + 'px';
+                icon.classList.add('dragging');
+            };
+            
+            const onTouchEnd = () => {
+                document.removeEventListener('touchmove', onTouchMove);
+                document.removeEventListener('touchend', onTouchEnd);
+                icon.classList.remove('dragging');
+                if (isDragging) {
+                    const app = icon.dataset.app;
+                    iconPositions[app] = { left: parseFloat(icon.style.left), top: parseFloat(icon.style.top) };
+                    saveIconPositions();
+                    isDraggingIcon = true;
+                }
+                setTimeout(() => { isDraggingIcon = false; }, 100);
+            };
+            
+            document.addEventListener('touchmove', onTouchMove, { passive: false });
+            document.addEventListener('touchend', onTouchEnd);
+        });
+    }
+
+    function saveFiles() { localStorage.setItem('cyberos_files', JSON.stringify(files)); }
+    function saveNotes() { localStorage.setItem('cyberos_notes_list', JSON.stringify(notesList)); }
+    function saveTrash() { localStorage.setItem('cyberos_trash', JSON.stringify(trash)); }
+    
+    function updateClock() { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }
+    setInterval(updateClock, 1000); updateClock();
+
+    function minimizeWindow(id) {
+        const win = document.getElementById(`win-${id}`);
+        if (win) {
+            win.classList.add('minimized');
+            const taskbarBtn = document.querySelector(`.taskbar-window[data-id="${id}"]`);
+            if (taskbarBtn) taskbarBtn.classList.add('minimized');
+            addNotification(`Окно свёрнуто`);
+        }
+    }
+
+    function restoreWindow(id) {
+        const win = document.getElementById(`win-${id}`);
+        if (win) {
+            win.classList.remove('minimized');
+            const taskbarBtn = document.querySelector(`.taskbar-window[data-id="${id}"]`);
+            if (taskbarBtn) taskbarBtn.classList.remove('minimized');
+            win.style.zIndex = nextZIndex++;
+            addNotification(`Окно восстановлено`);
+        }
+    }
+
+    function closeWindow(id) {
+        const win = document.getElementById(`win-${id}`);
+        if (win) {
+            win.remove();
+            windows = windows.filter(w => w.id !== id);
+            renderTaskbar();
+            addNotification(`Окно закрыто`);
+        }
+    }
+
+    function createWindow(appId, title, contentHtml, width = 450, height = 400) {
+        const id = nextId++;
+
+        let left = 50 + (windows.length * 30);
+        let top = 50 + (windows.length * 30);
+        
+        if (window.innerWidth <= 768) {
+            left = (window.innerWidth - Math.min(width, window.innerWidth * 0.9)) / 2;
+            top = (window.innerHeight - Math.min(height, window.innerHeight * 0.8)) / 2;
+        }
+
+        const win = document.createElement('div');
+        win.className = 'window';
+        win.id = `win-${id}`;
+
+        win.style.left = `${Math.max(5, Math.min(left, window.innerWidth - Math.min(width, window.innerWidth * 0.9) - 10))}px`;
+        win.style.top = `${Math.max(20, Math.min(top, window.innerHeight - Math.min(height, window.innerHeight * 0.8) - 60))}px`;
+        win.style.width = `${Math.min(width, window.innerWidth * 0.94)}px`;
+        win.style.height = `${Math.min(height, window.innerHeight * 0.8)}px`;
+        win.style.zIndex = nextZIndex++;
+
+        win.innerHTML = `
+            <div class="window-header">
+                <div class="window-title">${escapeHtml(title)}</div>
+
+                <div class="window-controls">
+                    <span class="minimize">─</span>
+                    <span class="close">✕</span>
+                </div>
+            </div>
+
+            <div class="window-content" id="win-content-${id}">
+                ${contentHtml}
+            </div>
+        `;
+
+        document.getElementById('desktop').appendChild(win);
+
+        win.querySelector('.close').onclick = () => closeWindow(id);
+        win.querySelector('.minimize').onclick = () => minimizeWindow(id);
+
+        const header = win.querySelector('.window-header');
+
+        let isDragging = false;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        const startDrag = (clientX, clientY) => {
+            isDragging = true;
+            dragOffsetX = clientX - win.offsetLeft;
+            dragOffsetY = clientY - win.offsetTop;
+            win.style.zIndex = nextZIndex++;
+            document.body.style.userSelect = 'none';
+            
+            const iframes = win.querySelectorAll('iframe');
+            iframes.forEach(f => {
+                f.style.pointerEvents = 'none';
+            });
+        };
+        
+        const onMove = (clientX, clientY) => {
+            if (!isDragging) return;
+            let newLeft = clientX - dragOffsetX;
+            let newTop = clientY - dragOffsetY;
+            newLeft = Math.max(0, Math.min(newLeft, window.innerWidth - win.offsetWidth));
+            newTop = Math.max(0, Math.min(newTop, window.innerHeight - win.offsetHeight - 50));
+            win.style.left = newLeft + 'px';
+            win.style.top = newTop + 'px';
+        };
+        
+        const endDrag = () => {
+            isDragging = false;
+            document.body.style.userSelect = '';
+            const iframes = win.querySelectorAll('iframe');
+            iframes.forEach(f => {
+                f.style.pointerEvents = 'auto';
+            });
+        };
+
+        header.addEventListener('mousedown', (e) => {
+            if (e.target.classList.contains('close') || e.target.classList.contains('minimize')) return;
+            startDrag(e.clientX, e.clientY);
+            const onMouseMove = (moveEvent) => onMove(moveEvent.clientX, moveEvent.clientY);
+            const onMouseUp = () => {
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+                endDrag();
+            };
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
+        
+        header.addEventListener('touchstart', (e) => {
+            if (e.target.classList.contains('close') || e.target.classList.contains('minimize')) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            startDrag(touch.clientX, touch.clientY);
+            const onTouchMove = (moveEvent) => {
+                moveEvent.preventDefault();
+                const touchMove = moveEvent.touches[0];
+                onMove(touchMove.clientX, touchMove.clientY);
+            };
+            const onTouchEnd = () => {
+                document.removeEventListener('touchmove', onTouchMove);
+                document.removeEventListener('touchend', onTouchEnd);
+                endDrag();
+            };
+            document.addEventListener('touchmove', onTouchMove, { passive: false });
+            document.addEventListener('touchend', onTouchEnd);
+        });
+
+        const resizeHandle = document.createElement('div');
+
+        resizeHandle.style.position = 'absolute';
+        resizeHandle.style.right = '0';
+        resizeHandle.style.bottom = '0';
+        resizeHandle.style.width = '16px';
+        resizeHandle.style.height = '16px';
+        resizeHandle.style.cursor = 'nwse-resize';
+
+        win.appendChild(resizeHandle);
+
+        let isResizing = false;
+        let startWidth = 0;
+        let startHeight = 0;
+        let startMouseX = 0;
+        let startMouseY = 0;
+
+        resizeHandle.addEventListener('mousedown', (e) => {
+
+            e.stopPropagation();
+
+            isResizing = true;
+
+            startWidth = win.offsetWidth;
+            startHeight = win.offsetHeight;
+
+            startMouseX = e.clientX;
+            startMouseY = e.clientY;
+
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+
+            if (!isResizing) return;
+
+            const newWidth =
+                startWidth + (e.clientX - startMouseX);
+
+            const newHeight =
+                startHeight + (e.clientY - startMouseY);
+
+            win.style.width = Math.max(250, newWidth) + 'px';
+            win.style.height = Math.max(180, newHeight) + 'px';
+        });
+
+        document.addEventListener('mouseup', () => {
+
+            if (!isResizing) return;
+
+            isResizing = false;
+
+            document.body.style.userSelect = '';
+        });
+        
+        // Touch resize support
+        resizeHandle.addEventListener('touchstart', (e) => {
+            e.stopPropagation();
+            isResizing = true;
+            startWidth = win.offsetWidth;
+            startHeight = win.offsetHeight;
+            startMouseX = e.touches[0].clientX;
+            startMouseY = e.touches[0].clientY;
+            document.body.style.userSelect = 'none';
+        });
+        
+        document.addEventListener('touchmove', (e) => {
+            if (!isResizing) return;
+            const newWidth = startWidth + (e.touches[0].clientX - startMouseX);
+            const newHeight = startHeight + (e.touches[0].clientY - startMouseY);
+            win.style.width = Math.max(250, newWidth) + 'px';
+            win.style.height = Math.max(180, newHeight) + 'px';
+        });
+        
+        document.addEventListener('touchend', () => {
+            isResizing = false;
+            document.body.style.userSelect = '';
+        });
+
+        win.addEventListener('mousedown', () => {
+            win.style.zIndex = nextZIndex++;
+        });
+
+        windows.push({
+            id,
+            appId,
+            title,
+            win
+        });
+
+        renderTaskbar();
+
+        return win;
+    }
+
+    function renderTaskbar() {
+        const container = document.getElementById('windowsList');
+        container.innerHTML = windows.map(w => `<div class="taskbar-window ${w.win.classList.contains('minimized') ? 'minimized' : ''}" data-id="${w.id}">📌 ${escapeHtml(w.title)}</div>`).join('');
+        document.querySelectorAll('.taskbar-window').forEach(el => {
+            el.onclick = () => {
+                const winId = parseInt(el.dataset.id);
+                const winObj = windows.find(w => w.id === winId);
+                if (winObj.win.classList.contains('minimized')) {
+                    restoreWindow(winId);
+                } else {
+                    winObj.win.style.zIndex = nextZIndex++;
+                }
+                renderTaskbar();
+            };
+        });
+    }
+
+    function openApp(appId) {
+        if (windows.find(w => w.appId === appId)) {
+            const w = windows.find(w => w.appId === appId);
+            if (w.win.classList.contains('minimized')) {
+                restoreWindow(w.id);
+            } else {
+                w.win.style.zIndex = nextZIndex++;
+            }
+            return;
+        }
+        let title, content, width = 450, height = 400;
+        if (appId === 'calc') {
+            title = 'Калькулятор';
+            content = `<div class="app-calculator"><div class="calc-display" id="calc-display">0</div><div class="calc-buttons" id="calc-buttons">${[7,8,9,'/',4,5,6,'*',1,2,3,'-',0,'00','.','+','C','='].map(v => `<div class="calc-btn">${v}</div>`).join('')}</div></div>`;
+            const win = createWindow(appId, title, content, 280, 380);
+            setTimeout(() => {
+                let current = '0';
+                const display = document.getElementById('calc-display');
+                document.querySelectorAll('#calc-buttons .calc-btn').forEach(btn => {
+                    btn.onclick = () => {
+                        const val = btn.innerText;
+                        if (val === 'C') current = '0';
+                        else if (val === '=') { 
+                            const result = safeCalculate(current);
+                            current = result.toString();
+                        }
+                        else { if (current === '0' && val !== '.') current = val; else current += val; }
+                        display.innerText = current;
+                    };
+                });
+            }, 50);
+        }
+        else if (appId === 'notes') {
+            title = 'Заметки';
+            function renderNotesManager() {
+                const notesHtml = `
+                    <div class="notes-manager">
+                        <div class="notes-list">
+                            ${notesList.map(note => `
+                                <div class="note-item" data-id="${escapeHtml(note.id)}">
+                                    <span class="note-title">📄 ${escapeHtml(note.title)}</span>
+                                    <button class="note-delete" data-id="${escapeHtml(note.id)}">🗑️</button>
+                                </div>
+                            `).join('')}
+                            <button id="new-note-btn" style="margin-top:8px; background:#1f502f; border:none; padding:4px 12px; border-radius:12px;">➕ Новая заметка</button>
+                        </div>
+                        <div class="note-editor">
+                            <input type="text" id="note-title-input" placeholder="Название заметки" value="${currentNoteId ? escapeHtml(notesList.find(n => n.id === currentNoteId)?.title || '') : ''}">
+                            <textarea id="note-content-textarea" placeholder="Содержание заметки...">${currentNoteId ? escapeHtml(notesList.find(n => n.id === currentNoteId)?.content || '') : ''}</textarea>
+                            <div class="note-buttons">
+                                <button id="save-note-btn">💾 Сохранить</button>
+                                <button id="delete-note-btn" style="background:#5a2a2a;">🗑️ Удалить заметку</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return notesHtml;
+            }
+            const win = createWindow(appId, title, renderNotesManager(), 550, 500);
+            setTimeout(() => {
+                function refreshNotesUI() {
+                    const winContent = document.getElementById(`win-content-${win.id.split('-')[1]}`);
+                    if (winContent) winContent.innerHTML = renderNotesManager();
+                    attachNotesEvents(win);
+                }
+                function attachNotesEvents(win) {
+                    const winContent = document.getElementById(`win-content-${win.id.split('-')[1]}`);
+                    if (!winContent) return;
+                    winContent.querySelectorAll('.note-item').forEach(el => {
+                        el.onclick = (e) => {
+                            if (e.target.classList.contains('note-delete')) return;
+                            const noteId = el.dataset.id;
+                            currentNoteId = noteId;
+                            refreshNotesUI();
+                        };
+                    });
+                    winContent.querySelectorAll('.note-delete').forEach(btn => {
+                        btn.onclick = (e) => {
+                            e.stopPropagation();
+                            const noteId = btn.dataset.id;
+                            notesList = notesList.filter(n => n.id !== noteId);
+                            if (currentNoteId === noteId) currentNoteId = notesList[0]?.id || null;
+                            saveNotes();
+                            refreshNotesUI();
+                        };
+                    });
+                    const newBtn = winContent.querySelector('#new-note-btn');
+                    if (newBtn) {
+                        newBtn.onclick = () => {
+                            const newId = 'note_' + Date.now();
+                            notesList.push({ id: newId, title: 'Новая заметка', content: '' });
+                            currentNoteId = newId;
+                            saveNotes();
+                            refreshNotesUI();
+                        };
+                    }
+                    const saveBtn = winContent.querySelector('#save-note-btn');
+                    if (saveBtn) {
+                        saveBtn.onclick = () => {
+                            const titleInput = winContent.querySelector('#note-title-input');
+                            const contentTextarea = winContent.querySelector('#note-content-textarea');
+                            if (currentNoteId) {
+                                const note = notesList.find(n => n.id === currentNoteId);
+                                if (note) {
+                                    note.title = titleInput?.value || 'Без названия';
+                                    note.content = contentTextarea?.value || '';
+                                    saveNotes();
+                                    refreshNotesUI();
+                                }
+                            }
+                        };
+                    }
+                    const deleteBtn = winContent.querySelector('#delete-note-btn');
+                    if (deleteBtn && currentNoteId) {
+                        deleteBtn.onclick = () => {
+                            notesList = notesList.filter(n => n.id !== currentNoteId);
+                            currentNoteId = notesList[0]?.id || null;
+                            saveNotes();
+                            refreshNotesUI();
+                        };
+                    }
+                }
+                attachNotesEvents(win);
+            }, 50);
+        }
+        else if (appId === 'files') {
+            title = 'Файловый менеджер';
+            function renderFilesManager() {
+                return `<div id="files-list">${files.map((f, idx) => `<div class="file-item" data-idx="${idx}" data-name="${escapeHtml(f.name)}"><span>📄 ${escapeHtml(f.name)}</span><button class="delete-file" data-idx="${idx}" style="margin-left:auto; background:#5a2a2a; border:none; color:#ff9e9e; padding:2px 8px; border-radius:12px;">🗑️</button></div>`).join('')}<div style="margin-top:15px;"><input type="text" id="new-file-name" placeholder="имя_файла.txt" style="background:#0e2a1c; border:1px solid #3eff9e; color:#3eff9e; padding:6px; width:60%;"><button id="create-file-btn" style="background:#1f502f; border:none; padding:6px 12px; border-radius:12px;">➕ Создать</button></div></div>`;
+            }
+            const win = createWindow(appId, title, renderFilesManager(), 550, 450);
+            setTimeout(() => attachFileEvents(win), 50);
+        }
+        else if (appId === 'terminal') {
+            title = 'Терминал';
+            content = `<div style="background:#010a05; padding:10px; border-radius:8px; height:100%; display:flex; flex-direction:column;"><div>> CyberOS v1</div><div>> Введите команду. /help для списка</div><div style="display:flex; gap:8px; margin-top:10px;"><span style="color:#3eff9e;">$</span><input type="text" id="terminal-input" style="flex:1; background:none; border:none; color:#3eff9e; outline:none;"></div><div id="terminal-output" style="margin-top:10px; color:#7fcdff; flex:1; overflow-y:auto;"></div></div>`;
+            const win = createWindow(appId, title, content, 550, 400);
+            setTimeout(() => {
+                const input = document.getElementById('terminal-input');
+                const output = document.getElementById('terminal-output');
+                input.onkeypress = (e) => {
+                    if (e.key === 'Enter') {
+                        const cmd = input.value.trim().toLowerCase();
+                        let res = '';
+                        if (cmd === '/help') {
+                            res = 'Доступные команды:\n/about - информация об ОС\n/apps - список приложений\n/clear - очистить экран\n/date - текущая дата\n/files - список файлов\n/trash - корзина';
+                        }
+                        else if (cmd === '/about') res = 'CyberOS v1 — виртуальная ОС в браузере. Сделано berlco-alt.';
+                        else if (cmd === '/apps') res = 'Калькулятор, Заметки, Файлы, Терминал, GitHub, Игра, Планировщик';
+                        else if (cmd === '/clear') res = '';
+                        else if (cmd === '/date') res = new Date().toString();
+                        else if (cmd === '/files') res = `Файлы: ${files.map(f => f.name).join(', ')}`;
+                        else if (cmd === '/trash') res = `В корзине: ${trash.length} файлов`;
+                        else res = `Неизвестная команда. Введите /help для списка.`;
+                        if (cmd === '/clear') output.innerHTML = '';
+                        else output.innerHTML += `<div>> ${escapeHtml(cmd)}</div><div>${escapeHtml(res)}</div>`;
+                        input.value = '';
+                    }
+                };
+            }, 50);
+        }
+        else if (appId === 'browser') {
+            title = 'GitHub - berlco-alt';
+            const fallbackHtml = `<div class="github-fallback"><div>🌐 Не удалось загрузить GitHub</div><button id="openInNewTabBtn">🔗 Открыть в новой вкладке</button></div>`;
+            content = `<iframe id="githubIframe" src="https://github.com/berlco-alt" title="GitHub" sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-downloads allow-modals"></iframe>`;
+            const win = createWindow(appId, title, content, 900, 600);
+            setTimeout(() => {
+                const iframe = document.getElementById('githubIframe');
+                let fallbackShown = false;
+                const showFallback = () => {
+                    if (fallbackShown) return;
+                    fallbackShown = true;
+                    const winContent = document.getElementById(`win-content-${win.id.split('-')[1]}`);
+                    winContent.innerHTML = fallbackHtml;
+                    document.getElementById('openInNewTabBtn').onclick = () => { window.open('https://github.com/berlco-alt', '_blank'); };
+                };
+                iframe.onload = () => {
+                    try { if (iframe.contentWindow.document.title === '') showFallback(); } catch(e) { showFallback(); }
+                    setTimeout(() => { try { if (!iframe.contentWindow.document.body.innerText.includes('berlco-alt')) showFallback(); } catch(e) { showFallback(); } }, 3000);
+                };
+                iframe.onerror = showFallback;
+                setTimeout(showFallback, 5000);
+            }, 50);
+        }
+        else if (appId === 'game') {
+            title = 'Побег от багов';
+            content = `<iframe src="https://berlco-alt.github.io/game-IT/" style="width:100%; height:100%; border:none; border-radius:8px;"></iframe>`;
+            createWindow(appId, title, content, 950, 650);
+        }
+        else if (appId === 'planner') {
+            title = 'Планировщик задач';
+            content = `<iframe src="https://berlco-alt.github.io/Planner-Infinity/" style="width:100%; height:100%; border:none; border-radius:8px;"></iframe>`;
+            createWindow(appId, title, content, 1100, 700);
+        }
+        else if (appId === 'trash') {
+            title = 'Корзина';
+            function renderTrash() {
+                if (trash.length === 0) return '<div style="text-align:center; padding:20px;">Корзина пуста</div>';
+                return `<div>${trash.map((item, idx) => `<div class="trash-item"><span>📄 ${escapeHtml(item.name)}</span><button class="restore-btn" data-idx="${idx}">Восстановить</button></div>`).join('')}</div>`;
+            }
+            const win = createWindow(appId, title, renderTrash(), 450, 400);
+            setTimeout(() => attachTrashEvents(win), 50);
+        }
+        else if (appId === 'settings') {
+            title = 'Настройки';
+            content = `
+                <div class="settings-panel">
+                    <div class="setting-item"><label>💻 CyberOS v1 &nbsp;&nbsp;&nbsp;<span class="berlco-team">berlco-alt TEAM</span></label><span></span></div>
+                    <div class="setting-item"><label>🌙 Тёмная тема:</label><span>✅ Включена</span></div>
+                    <div class="setting-item"><label>🔊 Звуки интерфейса:</label><span>🚧 В разработке</span></div>
+                    <div class="setting-item"><label>💾 Автосохранение:</label><span>✅ Включено</span></div>
+                    <div class="setting-item"><label>⚡ Производительность:</label><span>🟢 Высокая</span></div>
+                </div>
+            `;
+            createWindow(appId, title, content, 450, 350);
+        }
+    }
+
+    function attachTrashEvents(win) {
+        const winId = win.id;
+        document.querySelectorAll(`#${winId} .restore-btn`).forEach(btn => {
+            btn.onclick = () => {
+                const idx = parseInt(btn.dataset.idx);
+                const restored = trash.splice(idx, 1)[0];
+                files.push(restored);
+                saveTrash();
+                saveFiles();
+                addNotification(`Файл "${restored.name}" восстановлен`);
+                const winContent = document.getElementById(`win-content-${winId.split('-')[1]}`);
+                winContent.innerHTML = trash.length === 0 ? '<div style="text-align:center; padding:20px;">Корзина пуста</div>' : `<div>${trash.map((item, i) => `<div class="trash-item"><span>📄 ${escapeHtml(item.name)}</span><button class="restore-btn" data-idx="${i}">Восстановить</button></div>`).join('')}</div>`;
+                attachTrashEvents(win);
+            };
+        });
+    }
+
+    function attachFileEvents(win) {
+        const winId = win.id;
+        const refreshFiles = () => {
+            const winContent = document.getElementById(`win-content-${winId.split('-')[1]}`);
+            if (winContent) {
+                winContent.innerHTML = `<div id="files-list">${files.map((f, idx) => `<div class="file-item" data-idx="${idx}" data-name="${escapeHtml(f.name)}"><span>📄 ${escapeHtml(f.name)}</span><button class="delete-file" data-idx="${idx}" style="margin-left:auto; background:#5a2a2a; border:none; color:#ff9e9e; padding:2px 8px; border-radius:12px;">🗑️</button></div>`).join('')}<div style="margin-top:15px;"><input type="text" id="new-file-name" placeholder="имя_файла.txt" style="background:#0e2a1c; border:1px solid #3eff9e; color:#3eff9e; padding:6px; width:60%;"><button id="create-file-btn" style="background:#1f502f; border:none; padding:6px 12px; border-radius:12px;">➕ Создать</button></div></div>`;
+                attachFileEvents(win);
+            }
+        };
+        document.querySelectorAll(`#${winId} .file-item`).forEach(el => {
+            el.ondblclick = () => {
+                const idx = parseInt(el.dataset.idx);
+                const file = files[idx];
+                const content = `<div class="file-editor"><textarea id="edit-textarea">${escapeHtml(file.content)}</textarea><div style="margin-top:10px; display:flex; gap:10px;"><button id="save-edit-btn" style="background:#1f502f; border:none; padding:6px 12px; border-radius:12px;">💾 Сохранить</button><button id="close-edit-btn" style="background:#5a2a2a; border:none; padding:6px 12px; border-radius:12px;">❌ Отмена</button></div></div>`;
+                const winContent = document.getElementById(`win-content-${winId.split('-')[1]}`);
+                winContent.innerHTML = content;
+                document.getElementById('save-edit-btn').onclick = () => {
+                    files[idx].content = document.getElementById('edit-textarea').value;
+                    saveFiles();
+                    refreshFiles();
+                };
+                document.getElementById('close-edit-btn').onclick = () => refreshFiles();
+            };
+        });
+        document.querySelectorAll(`#${winId} .delete-file`).forEach(btn => {
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                const idx = parseInt(btn.dataset.idx);
+                const deleted = files.splice(idx, 1)[0];
+                trash.push(deleted);
+                saveTrash();
+                saveFiles();
+                refreshFiles();
+                addNotification(`Файл "${deleted.name}" перемещён в корзину`);
+            };
+        });
+        const createBtn = document.querySelector(`#${winId} #create-file-btn`);
+        if (createBtn) {
+            createBtn.onclick = () => {
+                const name = document.querySelector(`#${winId} #new-file-name`).value.trim();
+                if (name) {
+                    files.push({ name, content: '' });
+                    saveFiles();
+                    refreshFiles();
+                    addNotification(`Файл "${name}" создан`);
+                }
+            };
+        }
+    }
+
+    document.querySelectorAll('.quick-launch-item').forEach(el => {
+        el.onclick = () => openApp(el.dataset.app);
+    });
+
+    document.getElementById('startBtn').onclick = (e) => {
+        if (startMenu) { startMenu.remove(); startMenu = null; return; }
+        startMenu = document.createElement('div');
+        startMenu.style.cssText = 'position:fixed; bottom:40px; left:10px; background:#0a0f1a; border:1px solid #3eff9e; border-radius:12px; padding:10px; z-index:2000;';
+        startMenu.innerHTML = `
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="calc">🧮 Калькулятор</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="notes">📝 Заметки</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="files">📁 Файлы</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="terminal">💻 Терминал</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="browser">🌐 GitHub</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="game">🏃‍♂️ Побег от багов</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="planner">📋 Планировщик</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="settings">⚙️ Настройки</div>
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" data-app="trash">🗑️ Корзина</div>
+            <hr style="margin:8px 0; border-color:#3eff9e;">
+            <div style="padding:8px 20px; cursor:pointer; color:#f1c40f;" id="shutdownBtn">⏻ Выключить OS</div>
+        `;
+        document.body.appendChild(startMenu);
+        startMenu.querySelectorAll('[data-app]').forEach(el => {
+            el.onclick = () => { openApp(el.dataset.app); startMenu.remove(); startMenu = null; };
+        });
+        startMenu.querySelector('#shutdownBtn').onclick = () => {
+            startMenu.remove(); startMenu = null;
+            const shutdownOverlay = document.getElementById('shutdownOverlay');
+            shutdownOverlay.classList.add('active');
+            setTimeout(() => window.close(), 1600);
+        };
+    };
+    document.addEventListener('click', (e) => {
+        if (startMenu && !startMenu.contains(e.target) && e.target !== document.getElementById('startBtn')) {
+            startMenu.remove(); startMenu = null;
+        }
+    });
+
+    initIcons();
+    saveTrash();
+</script>
+</body>
+</html>
